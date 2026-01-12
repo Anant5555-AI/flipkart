@@ -16,41 +16,42 @@ const schema = yup.object().shape({
 });
 
 const SignupPage = () => {
-    const [error, setError] = useState('');
-    const [loading, setLoading] = useState(false);
-    const navigate = useNavigate();
-    const dispatch = useDispatch();
-  
-    const { register, handleSubmit, formState: { errors } } = useForm({
-      resolver: yupResolver(schema)
-    });
-  
-    const onSubmit = async (data) => {
-      try {
-        setLoading(true);
-        setError('');
-        
-        const response = await API.post('/auth/register', {
-          ...data
-        });
-  
-        const result = response.data;
-  
-        dispatch(loginSuccess({
-          _id: result.user._id,
-          name: result.user.name,
-          email: result.user.email,
-          role: result.user.role || 'user',
-          token: result.token
-        }));//here i have updated result.user._id  and all
-  
-        navigate('/');
-      } catch (err) {
-        setError(err.message || 'Registration failed. Please try again.');
-      } finally {
-        setLoading(false);
-      }
-    };
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: yupResolver(schema)
+  });
+
+  const onSubmit = async (data) => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await API.post('/auth/register', {
+        ...data
+      });
+
+      const result = response.data;
+
+      dispatch(loginSuccess({
+        _id: result.user._id,
+        name: result.user.name,
+        email: result.user.email,
+        role: result.user.role || 'user',
+        token: result.token
+      }));//here i have updated result.user._id  and all
+
+      navigate('/');
+    } catch (err) {
+      setError(err.message || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -59,7 +60,7 @@ const SignupPage = () => {
           <div className="bg-blue-600 py-4 px-6">
             <h1 className="text-2xl font-bold text-white">Create Account</h1>
           </div>
-          
+
           <div className="p-6">
             {error && (
               <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
@@ -131,6 +132,34 @@ const SignupPage = () => {
                 </div>
                 {errors.password && <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>}
               </div>
+
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="isAdmin"
+                  {...register('isAdmin')}
+                  onChange={(e) => setIsAdmin(e.target.checked)}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                />
+                <label htmlFor="isAdmin" className="text-sm font-medium text-gray-700">Register as Admin</label>
+              </div>
+
+              {isAdmin && (
+                <div className="motion-safe:animate-fadeIn">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Secret Key</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <FiLock className="h-5 w-5 text-gray-400" />
+                    </div>
+                    <input
+                      type="password"
+                      {...register('secretKey')}
+                      className="text-blue-600 block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="Enter admin secret key"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center">
                 <input

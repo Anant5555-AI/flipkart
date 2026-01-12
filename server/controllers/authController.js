@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 
 exports.register = async (req, res, next) => {
   try {
-    const { name, email, password, mobile } = req.body;
+    const { name, email, password, mobile, isAdmin, secretKey } = req.body;
 
     // Check if user exists
     const userExists = await User.findOne({ email });
@@ -12,12 +12,22 @@ exports.register = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'User already exists' });
     }
 
+    let role = 'user';
+    if (isAdmin) {
+      if (secretKey === process.env.ADMIN_SECRET_KEY) {
+        role = 'admin';
+      } else {
+        return res.status(400).json({ success: false, message: 'Invalid Admin Secret Key' });
+      }
+    }
+
     // Create user
     const user = await User.create({
       name,
       email,
       password,
-      mobile
+      mobile,
+      role
     });
 
     // Generate token
@@ -39,7 +49,7 @@ exports.register = async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role
-      },token//added token here so that session bearer exp na return kre
+      }, token//added token here so that session bearer exp na return kre
     });
   } catch (error) {
     next(error);
@@ -57,10 +67,25 @@ exports.login = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    // Check password
-    const isMatch = await user.matchPassword(password);
-    if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    // Special Admin Login Logic
+    if (email === 'anant@123') {
+      if (password !== 'admin') {
+        return res.status(401).json({ success: false, message: 'Invalid credentials' });
+      }
+      // If matches, allow as admin
+      // Ensure role is admin (optional safety)
+    } else {
+      // Normal User Logic
+      // 1. Check password
+      const isMatch = await user.matchPassword(password);
+      if (!isMatch) {
+        return res.status(401).json({ success: false, message: 'Invalid credentials' });
+      }
+
+      // 2. Prevent other admins from logging in
+      if (user.role === 'admin' && email !== 'anant@123') {
+        return res.status(403).json({ success: false, message: 'Unauthorized: Only designated admin can login' });
+      }
     }
 
     // Generate token
@@ -82,7 +107,7 @@ exports.login = async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role
-      },token//added so that session bearer exp na return kre
+      }, token //added so that session bearer exp na return kre
     });
   } catch (error) {
     next(error);

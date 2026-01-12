@@ -8,8 +8,25 @@ import ProductSkeleton from "../components/ProductSkeleton";
 import ProductFilters from "../components/ProductFilters";
 import { fetchProducts, fetchCategories, setPage, setLimit } from "../store/slices/productSlice";
 
+import { getSuggestedProducts } from "../api/productApi";
+
 const HomePage = () => {
   const dispatch = useDispatch();
+  const [suggestedProducts, setSuggestedProducts] = React.useState([]);
+
+  useEffect(() => {
+    const loadSuggestions = async () => {
+      try {
+        const data = await getSuggestedProducts();
+        if (data.success) {
+          setSuggestedProducts(data.data);
+        }
+      } catch (err) {
+        console.log("Failed to load suggestions", err);
+      }
+    };
+    loadSuggestions();
+  }, []);
 
   const {
     products,
@@ -80,10 +97,30 @@ const HomePage = () => {
   return (
     <div className="min-h-screen bg-gray-50 pb-12">
       <Toaster position="top-center" reverseOrder={false} />
+
+
       <ImageCarousel />
 
-      <main className="container mx-auto px-4 py-8">
+      {/* Suggested Products Section */}
+      {suggestedProducts.length > 0 && (
+        <section className="container mx-auto px-4 mt-8 mb-4">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">Suggested for You</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {suggestedProducts.map((product) => (
+              <motion.div
+                key={product.id}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2 }}
+              >
+                <ProductCard product={product} />
+              </motion.div>
+            ))}
+          </div>
+        </section>
+      )}
 
+      <main className="container mx-auto px-4 py-8">
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Sidebar - Filters */}
           <aside className="w-full lg:w-1/4 shrink-0">
@@ -218,10 +255,11 @@ const HomePage = () => {
               </div>
             )}
           </div> {/* End of Main Content (flex-1) */}
-        </div> {/* End of Flex Container (Sidebar + Content) */}
+        </div> {/* End of Flex Container */}
       </main>
     </div>
   );
 };
+
 
 export default HomePage;

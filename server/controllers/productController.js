@@ -1,5 +1,5 @@
 const Product = require('../models/Product');
-
+const Order = require('../models/Order');
 
 exports.getAllProducts = async (req, res, next) => {
   try {
@@ -132,18 +132,13 @@ exports.getAllProducts = async (req, res, next) => {
 
 exports.getProductById = async (req, res, next) => {
   try {
-    // Debug: Log the requested ID
-    console.log('Looking for product with ID:', req.params.id);
-
     // Try to find by ObjectId first, if that fails try by numeric id field
     let product;
 
     // Check if the ID looks like a MongoDB ObjectId
     if (req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
-      console.log('ID looks like ObjectId, using findById');
       product = await Product.findById(req.params.id);
     } else {
-      console.log('ID looks like numeric, using findOne by id field');
       // Try to find by numeric id (convert to number) or other id field
       const numericId = parseInt(req.params.id);
       product = await Product.findOne({ id: numericId }) ||
@@ -152,14 +147,11 @@ exports.getProductById = async (req, res, next) => {
     }
 
     if (!product) {
-      console.log('Product not found with ID:', req.params.id);
       return res.status(404).json({
         success: false,
         message: "Product not found",
       });
     }
-
-    console.log('Found product:', { _id: product._id, id: product.id, title: product.title });
 
     // ⭐ Apply the same transformation as getAllProducts
     const transformedProduct = {
@@ -319,6 +311,105 @@ exports.getProductsByCategory = async (req, res, next) => {
       },
       data: products,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+exports.getSuggestedProducts = async (req, res, next) => {
+  try {
+    let suggestedProducts = [];
+    let categoriesOfInterest = [];
+
+    // 1. If user is logged in, analyze past orders
+    if (req.user) {
+      const lastOrders = await Order.find({ user: req.user._id })
+        .sort({ createdAt: -1 })
+        .limit(5);
+
+      if (lastOrders && lastOrders.length > 0) {
+        // Collect product IDs from orders
+        const productIds = [];
+        lastOrders.forEach(order => {
+          order.items.forEach(item => {
+            // order schema says Mixed
+            if (item.product && item.product._id) productIds.push(item.product._id);
+            else if (item.product) productIds.push(item.product);
+          });
+        });
+
+        // Fetch products to get categories
+        if (productIds.length > 0) {
+          const purchasedProducts = await Product.find({ _id: { $in: productIds } });
+          categoriesOfInterest = [...new Set(purchasedProducts.map(p => p.category))];
+        }
+      }
+    }
+
+    // 2. Fetch suggestions based on categories
+    if (categoriesOfInterest.length > 0) {
+      suggestedProducts = await Product.find({
+        category: { $in: categoriesOfInterest }
+      })
+        .sort({ rating: -1 })
+        .limit(8);
+    }
+
+    // 3. Fallback: specific high rated products if not enough suggestions
+    if (suggestedProducts.length < 4) {
+      const existingIds = suggestedProducts.map(p => p._id);
+      const moreProducts = await Product.find({
+        _id: { $nin: existingIds },
+        rating: { $gte: 4.0 }
+      })
+        .sort({ rating: -1 })
+        .limit(8 - suggestedProducts.length);
+
+      suggestedProducts = [...suggestedProducts, ...moreProducts];
+    }
+
+    // If still not enough (e.g., empty DB), just get any products
+    if (suggestedProducts.length < 4) {
+      const existingIds = suggestedProducts.map(p => p._id);
+      const randomProducts = await Product.find({ _id: { $nin: existingIds } }).limit(4);
+      suggestedProducts = [...suggestedProducts, ...randomProducts];
+    }
+
+    // Limit to 4 final suggestions and shuffle
+    suggestedProducts.sort(() => Math.random() - 0.5);
+    const finalSuggestions = suggestedProducts.slice(0, 4);
+
+    // 4. Transform format
+    const transformedProducts = finalSuggestions.map((p) => {
+      return {
+        _id: p._id,
+        id: p._id,
+        title: p.title,
+        description: p.description,
+        category: p.category,
+        price: p.price,
+        discount: p.discountPercentage || p.discount || 0,
+        originalPrice: p.originalPrice || p.price,
+        image: p.thumbnail || p.image || (p.images?.length ? p.images[0] : null),
+        images: p.images || [],
+        brand: p.brand || "Unknown",
+        stock: p.stock ?? p.quantity ?? 0,
+        inStock: (p.stock || 0) > 0,
+        rating: {
+          rate: typeof p.rating === "number" ? p.rating : p.rating?.rate || 0,
+          count: p.reviews?.length || p.rating?.count || 100,
+        },
+        ...p._doc,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      count: transformedProducts.length,
+      data: transformedProducts
+    });
+
   } catch (error) {
     next(error);
   }

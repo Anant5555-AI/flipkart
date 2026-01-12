@@ -6,6 +6,7 @@ const cookieParser = require('cookie-parser');
 const authRoutes = require('./routes/authRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const productRoutes = require('./routes/productRoutes');
+const userRoutes = require('./routes/userRoutes');
 const errorHandler = require('./middleware/errorMiddleware');
 
 const http = require('http');
@@ -18,7 +19,7 @@ const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
     origin: [
-      'http://localhost:5173',
+      'http://localhost:5174',
       'https://flipkart-client-hd9b.onrender.com',
       'https://flipkart-client-1.onrender.com'
     ],
@@ -42,7 +43,7 @@ app.use((req, res, next) => {
 // Middleware
 app.use(cors({
   origin: [
-    'http://localhost:5173',  // Local dev
+    'http://localhost:5174',  // Local dev
     'https://flipkart-client-hd9b.onrender.com',
     'https://flipkart-client-1.onrender.com'
   ],
@@ -52,9 +53,12 @@ app.use(express.json());
 app.use(cookieParser());
 
 // Routes
+// Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/admin', require('./routes/adminRoutes'));
 
 // Error handling middleware
 app.use(errorHandler);
