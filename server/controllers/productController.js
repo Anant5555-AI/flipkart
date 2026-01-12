@@ -108,7 +108,7 @@ exports.getAllProducts = async (req, res, next) => {
           count: p.reviews?.length || p.rating?.count || 100,
         },
 
-        // retain other fields from database
+        
         ...p._doc,
       };
     });
